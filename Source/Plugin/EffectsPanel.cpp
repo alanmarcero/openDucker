@@ -62,14 +62,14 @@ EffectsPanel::EffectsPanel(DuckerProcessor& p) : owner(p) {
         choice.setComponentID(choiceIds[i]); choice.setName(choiceName); choice.setTitle(choiceName); choice.setTooltip(choiceTips[i]);
         bindParamLock(choice, choiceIds[i]);
         choice.addItemList(choiceItems[i], 1); addAndMakeVisible(choice);
-        choiceAttachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(p.parameters, choiceIds[i], choice);
+        choiceAttachments[i] = std::make_unique<MidiCcComboBoxAttachment>(p.parameters, p.midiCc, choiceIds[i], choice);
     }
     const std::array<const char*, 3> switchIds {"fxEnabled", "delayEnabled", "reverbEnabled"};
     for(size_t i = 0; i < switches.size(); ++i) {
         auto& button = switches[i];
         button.setComponentID(switchIds[i]); button.setClickingTogglesState(true); addAndMakeVisible(button);
         bindParamLock(button, switchIds[i]);
-        switchAttachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(p.parameters, switchIds[i], button);
+        switchAttachments[i] = std::make_unique<MidiCcButtonAttachment>(p.parameters, p.midiCc, switchIds[i], button);
         button.onStateChange = [this] { refresh(); };
     }
     switches[0].setTooltip("Enable the effects chain. Off keeps the original ducking effect.");
@@ -148,7 +148,7 @@ void EffectsPanel::paint(juce::Graphics& g) {
     const bool enabled = fxOn
         && (switches[1].getToggleState() || switches[2].getToggleState() || knobs[8].getValue() > 0 || knobs[9].getValue() > 0);
     const int target = choices[0].getSelectedId();
-    const bool bypassed = owner.parameters.getRawParameterValue("bypass")->load() > 0.5f;
+    const bool bypassed = owner.midiCc.valueFor("bypass") > 0.5f;
     const juce::String dry = bypassed ? "clean" : !enabled || target != 2 ? "ducked" : "clean";
     const juce::String wet = bypassed ? "bypassed" : !enabled ? "off" : target == 1 ? "clean" : choices[1].getSelectedId() == 1 ? "ducked input" : "ducked output";
     g.setColour(look::paper.withAlpha(0.88f));

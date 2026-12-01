@@ -1,4 +1,5 @@
 #pragma once
+#include "MidiCcControls.h"
 #include "PluginProcessor.h"
 
 /// Suppresses normal click/drag/release on right-click so only the parameter lock menu opens.
@@ -11,6 +12,9 @@ public:
     }
     void mouseDrag(const juce::MouseEvent& e) override {
         if(!e.mods.isPopupMenu()) Base::mouseDrag(e);
+    }
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if(!e.mods.isPopupMenu()) Base::mouseDoubleClick(e);
     }
     void mouseUp(const juce::MouseEvent& e) override {
         if(!e.mods.isPopupMenu()) Base::mouseUp(e);
@@ -35,7 +39,7 @@ private:
     std::array<LockableControl<juce::ComboBox>, 6> choices;
     std::array<LockableControl<juce::TextButton>, 3> switches;
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 12> knobAttachments;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>, 6> choiceAttachments;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>, 3> switchAttachments;
+    std::array<std::unique_ptr<MidiCcComboBoxAttachment>, 6> choiceAttachments;
+    std::array<std::unique_ptr<MidiCcButtonAttachment>, 3> switchAttachments;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EffectsPanel)
 };

@@ -128,12 +128,10 @@ private:
     juce::Image mascot, faceplate;
     juce::TooltipWindow tooltips {this, 600};
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
-    using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
-    using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     std::unique_ptr<SliderAttachment> mixAttachment;
     std::vector<std::unique_ptr<SliderAttachment>> barAttachments;
-    std::unique_ptr<ComboBoxAttachment> bandSlopeAttachment;
-    std::unique_ptr<ButtonAttachment> retriggerAttachment, soloAttachment, bandButtonAttachment, detectorMonitorAttachment;
+    std::unique_ptr<MidiCcComboBoxAttachment> bandSlopeAttachment;
+    std::unique_ptr<MidiCcButtonAttachment> retriggerAttachment, soloAttachment, bandButtonAttachment, detectorMonitorAttachment;
     std::unique_ptr<juce::ParameterAttachment> rateAttachment, triggerAttachment, curveAttachment;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DuckerEditor)
 };

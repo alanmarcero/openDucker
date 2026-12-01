@@ -1071,6 +1071,49 @@ void testSuite(DuckerProcessor& processor, juce::AudioProcessorEditor& editor) {
     std::cout << "PASS beat-locked waveform, factory programs, undo, A/B and user presets\n";
 }
 
+void testMidiCc() {
+    DuckerProcessor processor;
+    require(processor.acceptsMidi(), "The effect must advertise MIDI input");
+    auto root = processor.parameters.copyState();
+    juce::ValueTree mappings("MidiCcMappings"), mapping("Mapping");
+    mapping.setProperty("id", "output", nullptr);
+    mapping.setProperty("cc", 127, nullptr);
+    mappings.appendChild(mapping, nullptr);
+    root.appendChild(mappings, nullptr);
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary(*root.createXml(), state);
+    processor.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    juce::MemoryBlock saved;
+    processor.getStateInformation(saved);
+    const auto xml = juce::AudioProcessor::getXmlFromBinary(saved.getData(), static_cast<int>(saved.getSize()));
+    const auto reloaded = juce::ValueTree::fromXml(*xml).getChildWithName("MidiCcMappings").getChild(0);
+    require(reloaded.getProperty("id").toString() == "output" && static_cast<int>(reloaded.getProperty("cc")) == 127,
+            "A MIDI CC mapping must survive a session round trip");
+
+    DuckerProcessor reference;
+    for (auto* effect : {&processor, &reference}) {
+        set(*effect, "mix", 0.0f);
+        effect->prepareToPlay(48000, 96);
+    }
+    juce::AudioBuffer<float> modulated(2, 96), unmodulated(2, 96);
+    for (int channel = 0; channel < 2; ++channel)
+        for (int frame = 0; frame < 96; ++frame)
+            modulated.setSample(channel, frame, 0.3f);
+    unmodulated.makeCopyOf(modulated);
+    juce::MidiBuffer cc, noEvents;
+    cc.addEvent(juce::MidiMessage::controllerEvent(12, 127, 0), 48);
+    processor.processBlock(modulated, cc);
+    reference.processBlock(unmodulated, noEvents);
+    require(std::abs(modulated.getSample(0, 47) - unmodulated.getSample(0, 47)) < 1.0e-6f,
+            "MIDI CC changes audio before its timestamp");
+    require(modulated.getSample(0, 95) < unmodulated.getSample(0, 95) - 0.001f,
+            "MIDI CC does not reach the output trim");
+    require(std::abs(get(processor, "output")) < 0.01f, "MIDI CC must preserve the host parameter value");
+    set(processor, "output", 2.0f);
+    require(std::abs(processor.midiCc.valueFor("output") - 2.0f) < 0.01f,
+            "Editing a parameter must clear its MIDI override");
+}
+
 void testParamLocks() {
     DuckerProcessor p;
     std::vector<std::pair<juce::String, float>> expected;
@@ -1130,6 +1173,7 @@ void testParamLocks() {
 int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     try {
+        testMidiCc();
         testParamLocks();
         testSync<float>(); testSync<double>(); testTriggers<float>(); testTriggers<double>(); testLookahead<float>(); testLookahead<double>(); testDetectorFilters<float>(); testDetectorFilters<double>(); testBand<float>(); testBand<double>();
         testStandaloneSustain<float>(); testStandaloneSustain<double>(); testNewFxModes();

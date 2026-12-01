@@ -52,8 +52,7 @@ juce::Path curvePath(int curve, juce::Rectangle<float> area, int points) {
 }
 
 int triggerModeIndex(const DuckerProcessor& owner) {
-    auto* param = owner.parameters.getParameter("trigger");
-    return param != nullptr ? juce::roundToInt(param->convertFrom0to1(param->getValue())) : 0;
+    return juce::roundToInt(owner.midiCc.valueFor("trigger"));
 }
 
 void drawPadlockBadge(juce::Graphics& g, juce::Rectangle<float> badge, float alpha) {
@@ -77,11 +76,15 @@ void showParamLockMenu(DuckerProcessor& owner, juce::Component& target, const ju
     juce::PopupMenu menu;
     menu.addItem(1, juce::String(locked ? "Unlock " : "Lock ") + param->getName(64));
     if(owner.hasLockedParams()) menu.addItem(2, "Unlock all parameters");
+    juce::PopupMenu cc;
+    owner.midiCc.addMenuItems(cc, paramId);
+    menu.addSubMenu("MIDI CC", cc);
     juce::Component::SafePointer<juce::Component> safeTarget(&target);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target), [&owner, safeTarget, paramId, locked, callback = std::move(onDone)](int result) {
         if(safeTarget == nullptr || result == 0) return;
         if(result == 1) owner.setParamLocked(paramId, !locked);
         else if(result == 2) owner.unlockAllParams();
+        else owner.midiCc.applyMenuItem(paramId, result);
         if(callback) callback();
     });
 }
@@ -392,8 +395,8 @@ void CurveDisplay::tick() {
     clipped = clipped || detectorLevel > 1.0f;
 }
 
-float CurveDisplay::lengthFraction() const { return owner.parameters.getRawParameterValue("length")->load() * 0.01f; }
-float CurveDisplay::shiftFraction() const { return owner.parameters.getRawParameterValue("shift")->load() * 0.01f; }
+float CurveDisplay::lengthFraction() const { return owner.midiCc.valueFor("length") * 0.01f; }
+float CurveDisplay::shiftFraction() const { return owner.midiCc.valueFor("shift") * 0.01f; }
 
 float CurveDisplay::handleX() const {
     const float shift = shiftFraction();
@@ -523,9 +526,9 @@ void CurveDisplay::paint(juce::Graphics& g) {
 
     // Ducking curve, shifted against the beat-locked waveform.
     const auto curveArea = juce::Rectangle<float>(0, height * 0.06f, width, height * 0.88f);
-    const int curve = static_cast<int>(owner.parameters.getRawParameterValue("curve")->load());
-    const double tensionVal = owner.parameters.getRawParameterValue("tension")->load() * 0.01;
-    const double floorVal = owner.parameters.getRawParameterValue("floor")->load() * 0.01;
+    const int curve = static_cast<int>(owner.midiCc.valueFor("curve"));
+    const double tensionVal = owner.midiCc.valueFor("tension") * 0.01;
+    const double floorVal = owner.midiCc.valueFor("floor") * 0.01;
     const auto phaseAt = [&](float x) {
         double phase = static_cast<double>(x / width) - static_cast<double>(shift);
         phase -= std::floor(phase);
@@ -570,7 +573,7 @@ void CurveDisplay::paint(juce::Graphics& g) {
         const auto heightOf = [&](float level) {
             return meter.getHeight() * juce::jlimit(0.0f, 1.0f, juce::Decibels::gainToDecibels(level, -60.0f) / 60.0f + 1.0f);
         };
-        const float threshold = juce::Decibels::decibelsToGain(owner.parameters.getRawParameterValue("threshold")->load());
+        const float threshold = juce::Decibels::decibelsToGain(owner.midiCc.valueFor("threshold"));
         g.setColour(look::display.darker(0.4f));
         g.fillRoundedRectangle(meter.expanded(2), 3);
         g.setColour(look::yellow.withAlpha(static_cast<float>(flashFrames) / flashLength));
@@ -675,7 +678,7 @@ DuckerEditor::DuckerEditor(DuckerProcessor& p) : AudioProcessorEditor(p), owner(
     bandSlope.addItemList({"12 dB/oct", "24 dB/oct", "48 dB/oct"}, 1);
     bandSlope.setTooltip("Crossover filter steepness for Low band ducking. Turn on Low band to use it.");
     content.addAndMakeVisible(bandSlope);
-    bandSlopeAttachment = std::make_unique<ComboBoxAttachment>(p.parameters, "bandSlope", bandSlope);
+    bandSlopeAttachment = std::make_unique<MidiCcComboBoxAttachment>(p.parameters, p.midiCc, "bandSlope", bandSlope);
     configureBar(detectorHpf, "detectorHpf", "Detector HPF", "High-pass filter on the audio-trigger detector. Off bypasses it. Select Audio or turn on Listen Detector to use it.");
     configureBar(detectorLpf, "detectorLpf", "Detector LPF", "Low-pass filter on the audio-trigger detector. Off, at the right end, bypasses it. Select Audio or turn on Listen Detector to use it.");
     // Off (0 Hz) sits at the right end, where a low-pass filter is fully open.
@@ -704,7 +707,7 @@ DuckerEditor::DuckerEditor(DuckerProcessor& p) : AudioProcessorEditor(p), owner(
     detectorMonitorButton.setTooltip("Listen to the filtered detector input in place of the processed output.");
     detectorMonitorButton.onStateChange = [this] { refreshActivity(); };
     content.addAndMakeVisible(detectorMonitorButton);
-    detectorMonitorAttachment = std::make_unique<ButtonAttachment>(p.parameters, "detectorMonitor", detectorMonitorButton);
+    detectorMonitorAttachment = std::make_unique<MidiCcButtonAttachment>(p.parameters, p.midiCc, "detectorMonitor", detectorMonitorButton);
 
     const juce::StringArray rateNames {"1/8", "1/4", "1/2", "1/1"};
     for(size_t i = 0; i < rateButtons.size(); ++i) {
@@ -739,7 +742,7 @@ DuckerEditor::DuckerEditor(DuckerProcessor& p) : AudioProcessorEditor(p), owner(
     retrigger.setTooltip("Retrigger: when on, incoming triggers restart an active curve immediately. Select MIDI or Audio to use it.");
     solo.setComponentID("solo"); solo.setClickingTogglesState(true); solo.setTooltip("Listen to the isolated ducked low band. Turn on Low band to use it.");
     bindParamLock(solo, "bandSolo");
-    menu.setComponentID("menu"); menu.setTooltip("Reset slope and shift, or show the version and license.");
+    menu.setComponentID("menu"); menu.setTooltip("Reset slope and shift or show the version and license. Right-click to assign MIDI CC.");
     menu.onClick = [this] { showMenu(); };
     previous.setComponentID("previous"); previous.setTooltip("Previous curve."); previous.onClick = [this] { stepCurve(-1); };
     next.setComponentID("next"); next.setTooltip("Next curve."); next.onClick = [this] { stepCurve(1); };
@@ -755,9 +758,9 @@ DuckerEditor::DuckerEditor(DuckerProcessor& p) : AudioProcessorEditor(p), owner(
     for (auto* button : {&retrigger, &solo, &menu, &previous, &next, &previousBank, &nextBank})
         content.addAndMakeVisible(*button);
 
-    retriggerAttachment = std::make_unique<ButtonAttachment>(p.parameters, "retrigger", retrigger);
-    soloAttachment = std::make_unique<ButtonAttachment>(p.parameters, "bandSolo", solo);
-    bandButtonAttachment = std::make_unique<ButtonAttachment>(p.parameters, "bandOn", bandButton);
+    retriggerAttachment = std::make_unique<MidiCcButtonAttachment>(p.parameters, p.midiCc, "retrigger", retrigger);
+    soloAttachment = std::make_unique<MidiCcButtonAttachment>(p.parameters, p.midiCc, "bandSolo", solo);
+    bandButtonAttachment = std::make_unique<MidiCcButtonAttachment>(p.parameters, p.midiCc, "bandOn", bandButton);
 
     for(int i = 0; i < duck::curveCount; ++i) {
         auto button = std::make_unique<CurveButton>(i);
@@ -813,15 +816,21 @@ void DuckerEditor::setChoice(const char* id, int index) {
 }
 
 void DuckerEditor::stepCurve(int delta) {
-    const int current = static_cast<int>(owner.parameters.getRawParameterValue("curve")->load());
+    const int current = static_cast<int>(owner.midiCc.valueFor("curve"));
     setChoice("curve", ((current + delta) % duck::curveCount + duck::curveCount) % duck::curveCount);
 }
 
 void DuckerEditor::showMenu() {
     juce::PopupMenu popup;
     popup.addItem(20, "Reset slope and shift");
+    juce::PopupMenu bypassCc;
+    owner.midiCc.addMenuItems(bypassCc, "bypass");
+    popup.addSubMenu("Bypass MIDI CC", bypassCc);
     popup.addItem(21, "About openDucker 2");
-    popup.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(menu), [this](int result) {
+    juce::Component::SafePointer<DuckerEditor> safeThis(this);
+    popup.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(menu), [this, safeThis](int result) {
+        if (safeThis == nullptr) return;
+        owner.midiCc.applyMenuItem("bypass", result);
         if(result == 20) for(const auto* id : {"length", "shift"}) {
             auto* parameter = owner.parameters.getParameter(id);
             parameter->beginChangeGesture(); parameter->setValueNotifyingHost(parameter->getDefaultValue()); parameter->endChangeGesture();
@@ -832,10 +841,10 @@ void DuckerEditor::showMenu() {
 }
 
 void DuckerEditor::refreshActivity() {
-    const int mode = triggerModeIndex(owner);
-    const bool detectorHeard = mode == 2 || detectorMonitorButton.getToggleState();
-    threshold.setAlpha(mode == 2 ? 1.0f : look::inactiveAlpha);
-    retrigger.setAlpha(mode != 0 ? 1.0f : look::inactiveAlpha);
+    const bool audioMode = triggerButtons[2].getToggleState();
+    const bool detectorHeard = audioMode || detectorMonitorButton.getToggleState();
+    threshold.setAlpha(audioMode ? 1.0f : look::inactiveAlpha);
+    retrigger.setAlpha(!triggerButtons[0].getToggleState() ? 1.0f : look::inactiveAlpha);
     detectorHpf.setAlpha(detectorHeard ? 1.0f : look::inactiveAlpha);
     detectorLpf.setAlpha(detectorHeard ? 1.0f : look::inactiveAlpha);
     for(auto* control : std::initializer_list<juce::Component*> {&band, &solo, &bandSlope})
@@ -843,10 +852,35 @@ void DuckerEditor::refreshActivity() {
 }
 
 void DuckerEditor::timerCallback() {
+    const auto refreshControls = [this](auto&& self, juce::Component& parent) -> void {
+        for (auto* control : parent.getChildren()) {
+            const auto id = control->getProperties()["paramLockId"].toString();
+            if (id.isNotEmpty() && id != "rate" && id != "trigger" && id != "curve")
+                refreshMidiCcControl(*control, id, owner.parameters, owner.midiCc);
+            self(self, *control);
+        }
+    };
+    refreshControls(refreshControls, content);
+    const auto selectInGroup = [this](const char* id, auto& buttons) {
+        const auto choice = static_cast<std::size_t>(juce::roundToInt(owner.midiCc.valueFor(id)));
+        for (std::size_t i = 0; i < buttons.size(); ++i) {
+            if constexpr (std::is_base_of_v<juce::Button, typename std::decay_t<decltype(buttons)>::value_type>)
+                buttons[i].setToggleState(i == choice, juce::dontSendNotification);
+            else
+                buttons[i]->setToggleState(i == choice, juce::dontSendNotification);
+        }
+    };
+    selectInGroup("rate", rateButtons);
+    selectInGroup("trigger", triggerButtons);
+    selectInGroup("curve", curveButtons);
+    refreshActivity();
     display.tick();
     display.repaint();
     suiteBar.refresh();
-    if(effectsPanel.isVisible()) effectsPanel.repaint(530, 4, 436, 74);
+    if(effectsPanel.isVisible()) {
+        effectsPanel.refresh();
+        effectsPanel.repaint(530, 4, 436, 74);
+    }
     repaint(0, 0, getWidth() * 35 / 100, juce::roundToInt((280.0f + contentShift) * static_cast<float>(getWidth()) / 1000.0f));
 }
 
@@ -1066,7 +1100,11 @@ void ParamLockOverlay::paintLocksIn(juce::Graphics& g, juce::Component& parent) 
 
 void ParamLockOverlay::mouseDown(const juce::MouseEvent& e) {
     if(!e.mods.isPopupMenu()) return;
-    juce::Component* target = e.eventComponent;
+    auto* target = e.originalComponent;
+    if (target != nullptr && target->getComponentID() == "menu") {
+        owner.midiCc.showAllParametersMenu(*target);
+        return;
+    }
     juce::String paramId;
     while(target != nullptr) {
         if(target->getProperties().contains("paramLockId")) {

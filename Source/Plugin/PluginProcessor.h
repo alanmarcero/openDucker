@@ -6,6 +6,7 @@
 #include "ArtworkBeatClock.h"
 #include "Crossover.h"
 #include "Ducker.h"
+#include "MidiCcMapping.h"
 #include "Effects.h"
 #include "ParameterUndo.h"
 #include "PresetLibrary.h"
@@ -13,10 +14,11 @@
 #include "SuiteHost.h"
 #include "TransientDetector.h"
 
-class DuckerProcessor final : public juce::AudioProcessor, public suite::SuiteHost {
+class DuckerProcessor final : public juce::AudioProcessor, public suite::SuiteHost, private juce::Timer {
 public:
     static constexpr int displayBins = 320;
     DuckerProcessor();
+    ~DuckerProcessor() override;
     void prepareToPlay(double, int) override;
     void reset() override;
     void releaseResources() override {}
@@ -57,6 +59,7 @@ public:
     void setPresetFavorite(const juce::String&, bool) override;
 
     juce::AudioProcessorValueTreeState parameters;
+    MidiCcMapping midiCc {parameters};
     suite::ParameterUndo parameterUndo;
     suite::PresetLibrary presetLibrary;
     suite::ABCompare abCompare;
@@ -104,13 +107,17 @@ private:
     };
     class SnapshotAction;
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
-    template<typename Sample> void process(juce::AudioBuffer<Sample>&, juce::MidiBuffer&, bool bypassed);
+    template<typename Sample> void process(juce::AudioBuffer<Sample>&, const juce::MidiBuffer&, bool bypassed);
+    template<typename Sample> void processRange(juce::AudioBuffer<Sample>&, juce::MidiBufferIterator& nextEvent,
+                                                juce::MidiBufferIterator end, bool bypassed,
+                                                duck::Transport, int start, int count);
+    void timerCallback() override;
     SessionSnapshot snap();
     void restoreSnapshot(const SessionSnapshot&);
     void pushUndo(const juce::String&, SessionSnapshot before, SessionSnapshot after);
     int currentProgram = 0;
-    float value(Id id) const noexcept { return values[id]->load(std::memory_order_relaxed); }
-    float fx(FxParameter id) const noexcept { return fxParameters[id]->load(std::memory_order_relaxed); }
+    float value(Id id) const noexcept { return midiCc.valueFor(values[id]); }
+    float fx(FxParameter id) const noexcept { return midiCc.valueFor(fxParameters[id]); }
     duck::Engine engine;
     duck::Crossover crossover;
     duck::TransientDetector detector;
@@ -119,6 +126,7 @@ private:
     std::array<std::vector<double>, 2> lookaheadLines;
     size_t lookaheadPosition = 0;
     int lookaheadSamples = -1;
+    std::atomic<int> lookaheadForHost {0};
     std::array<std::atomic<float>*, IdCount> values {};
     std::array<std::atomic<float>*, FxCount> fxParameters {};
     juce::SmoothedValue<double> mixAmount, bandBlend, soloBlend, dryDuck, wetPreDuck, wetPostDuck, fxBlend, wetMix, outputGain, activeBlend;

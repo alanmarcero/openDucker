@@ -27,6 +27,8 @@ All of these plugins are in beta. The macOS and Linux builds are not up to date,
 - **Presets:** Sixteen factory patches are in the DAW program list and the preset browser. Factory patches stay read-only. Save, rename, and delete your own presets in Documents/Alan Marcero/openDucker/Presets. Search the list and mark favorites. The arrows beside the preset name step through the list, and an asterisk marks unsaved edits.
 - **Undo and compare:** Undo and redo parameter edits with the buttons, or with Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z. Slots A and B each hold a full patch with its own undo history. Copying a slot into the other clears the target slot's history.
 
+Right-click a parameter control and choose **MIDI CC** to assign CC 0–127 or clear its assignment. Right-click **Options** to access every parameter, including host bypass. Assignments stay with the plugin instance across preset changes and are saved with the DAW session.
+
 Sustain raises quieter parts and controls peaks. Destroy offers Tail and Always modes and adds bitcrush, stutter, and drive. MIDI and Audio triggers can work while playback is stopped.
 
 Drag a bar to change it, click it to type a value, or Alt-click it to reset it. All controls support host automation and session recall. The plugin supports mono and stereo audio. Lookahead delays the audio by up to 5 ms so each duck reaches its floor before the transient, and the plugin reports that delay to the host as latency. With Lookahead off, it adds no latency.

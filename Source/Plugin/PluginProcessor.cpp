@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "FactoryPresets.h"
 #include "PluginEditor.h"
+#include "MidiCcSpans.h"
 #include <algorithm>
 #include <cmath>
 
@@ -129,6 +130,15 @@ DuckerProcessor::DuckerProcessor()
     presetLibrary.setFactory(duck::makeFactoryPresets(parameters));
     abCompare.resetBothFromCurrent();
     parameterUndo.onEdit = [this] { presetLibrary.markEdited(); };
+    startTimerHz(30);
+}
+
+DuckerProcessor::~DuckerProcessor() { stopTimer(); }
+
+void DuckerProcessor::timerCallback() {
+    const int latency = lookaheadForHost.load(std::memory_order_relaxed);
+    if (getLatencySamples() != latency)
+        setLatencySamples(latency);
 }
 
 void DuckerProcessor::prepareToPlay(double rate, int) {
@@ -140,6 +150,7 @@ void DuckerProcessor::prepareToPlay(double rate, int) {
     lookaheadPosition = 0;
     lookaheadSamples = juce::jlimit(0, static_cast<int>(lookaheadLines[0].size()) - 1,
         static_cast<int>(std::round(fx(Lookahead) * 0.001 * rate)));
+    lookaheadForHost.store(lookaheadSamples, std::memory_order_relaxed);
     setLatencySamples(lookaheadSamples);
     effectsRunning = false;
     bandFrequency = -1; lastBin = -1; sourceLastBin = -1; binInput = binOutput = sourceHold = 0;
@@ -200,7 +211,7 @@ bool DuckerProcessor::isBusesLayoutSupported(const BusesLayout& buses) const {
         && (sidechain.isDisabled() || isMonoOrStereo(sidechain));
 }
 
-template<typename Sample> void DuckerProcessor::process(juce::AudioBuffer<Sample>& buffer, juce::MidiBuffer& midi, bool bypassed) {
+template<typename Sample> void DuckerProcessor::process(juce::AudioBuffer<Sample>& buffer, const juce::MidiBuffer& midi, bool bypassed) {
     juce::ScopedNoDenormals noDenormals;
     if (buffer.getNumChannels() <= 0 || buffer.getNumSamples() <= 0) return;
     duck::Transport t;
@@ -214,6 +225,19 @@ template<typename Sample> void DuckerProcessor::process(juce::AudioBuffer<Sample
             t.valid = std::isfinite(t.ppq) && std::abs(t.ppq) < 1e12 && std::isfinite(t.bpm) && t.bpm > 0 && t.bpm <= 10000;
         }
     }
+    auto nextEvent = midi.begin();
+    renderMidiCcSpans(midi, buffer.getNumSamples(), midiCc, [&](int start, int count) {
+        auto transport = t;
+        if (transport.valid)
+            transport.ppq += start * transport.bpm / (60.0 * sampleRate);
+        processRange(buffer, nextEvent, midi.end(), bypassed, transport, start, count);
+    });
+}
+
+template<typename Sample>
+void DuckerProcessor::processRange(juce::AudioBuffer<Sample>& buffer, juce::MidiBufferIterator& nextEvent,
+                                   juce::MidiBufferIterator endOfEvents, bool bypassed,
+                                   duck::Transport t, int start, int count) {
     const auto trigger = static_cast<duck::Trigger>(juce::jlimit(0, 2, static_cast<int>(value(TriggerMode))));
     engine.beginBlock(t, {static_cast<int>(value(Curve)), static_cast<int>(value(Rate)), static_cast<int>(value(Smoothing)),
         value(Length) * 0.01, value(Shift) * 0.01, trigger, value(Retrigger) > 0.5f, value(Tension) * 0.01, value(Floor) * 0.01});
@@ -253,7 +277,7 @@ template<typename Sample> void DuckerProcessor::process(juce::AudioBuffer<Sample
         static_cast<int>(std::round(fx(Lookahead) * 0.001 * sampleRate)));
     if(requestedLookahead != lookaheadSamples) {
         lookaheadSamples = requestedLookahead;
-        setLatencySamples(lookaheadSamples);
+        lookaheadForHost.store(lookaheadSamples, std::memory_order_relaxed);
         for(auto& line : lookaheadLines) std::fill(line.begin(), line.end(), 0.0);
         lookaheadPosition = 0;
     }
@@ -284,14 +308,12 @@ template<typename Sample> void DuckerProcessor::process(juce::AudioBuffer<Sample
         if(sourceLastBin < 0) return;
         sourceBins[static_cast<size_t>(sourceLastBin)].store(sourceHold, std::memory_order_relaxed);
     };
-    const int channels = main.getNumChannels(), samples = main.getNumSamples();
+    const int channels = main.getNumChannels(), samples = count;
     if (channels <= 0 || samples <= 0) return;
     const bool stereo = channels > 1;
     const double detectorHpf = value(DetectorHpf), detectorLpf = value(DetectorLpf);
     for(auto& filter : detectorFilters) filter.setCutoffs(detectorHpf, detectorLpf);
     const bool detectorMonitor = value(DetectorMonitor) > 0.5f;
-    const auto events = midi.begin(), endOfEvents = midi.end();
-    auto nextEvent = events;
     if(triggerDemo.exchange(false)) {
         demoImpactSamplesLeft = static_cast<int>(sampleRate * 2.5);
         demoPhase = 0;
@@ -302,7 +324,7 @@ template<typename Sample> void DuckerProcessor::process(juce::AudioBuffer<Sample
         outputBins[static_cast<size_t>(lastBin)].store(binOutput, std::memory_order_relaxed);
     };
     double gain = 1, blockPeak = 0, detectorBlockPeak = 0;
-    for(int sample = 0; sample < samples; ++sample) {
+    for(int sample = start; sample < start + samples; ++sample) {
         double demoL = 0, demoR = 0;
         if(demoImpactSamplesLeft > 0) {
             constexpr double twoPi = 6.28318530717958647692;
@@ -332,9 +354,11 @@ template<typename Sample> void DuckerProcessor::process(juce::AudioBuffer<Sample
         }
 
         bool triggered = false;
-        if(trigger == duck::Trigger::Midi) {
-            for(; nextEvent != endOfEvents && (*nextEvent).samplePosition <= sample; ++nextEvent)
-                if((*nextEvent).getMessage().isNoteOn() && engine.trigger()) triggered = true;
+        for (; nextEvent != endOfEvents && (*nextEvent).samplePosition <= sample; ++nextEvent) {
+            const auto event = *nextEvent;
+            if (trigger == duck::Trigger::Midi && event.numBytes == 3
+                && (event.data[0] & 0xf0) == 0x90 && event.data[2] > 0 && engine.trigger())
+                triggered = true;
         }
         const bool needDetector = trigger == duck::Trigger::Audio || detectorMonitor;
         double detectorLeft = 0.0, detectorRight = 0.0;
@@ -593,11 +617,15 @@ void DuckerProcessor::getStateInformation(juce::MemoryBlock& data) {
             state.addChild(lockedTree, -1, nullptr);
         }
     }
+    midiCc.writeState(state);
     if(auto xml = state.createXml()) copyXmlToBinary(*xml, data);
 }
 void DuckerProcessor::setStateInformation(const void* data, int size) {
     if(auto xml = getXmlFromBinary(data, size)) if(xml->hasTagName(parameters.state.getType())) {
         auto state = juce::ValueTree::fromXml(*xml);
+        midiCc.restoreState(state);
+        if (auto mappings = state.getChildWithName("MidiCcMappings"); mappings.isValid())
+            state.removeChild(mappings, nullptr);
         auto suite = state.getChildWithName("suite");
         if(suite.isValid()) state.removeChild(suite, nullptr);
         auto lockedTree = state.getChildWithName("lockedParams");
