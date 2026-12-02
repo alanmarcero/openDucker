@@ -1,3 +1,7 @@
+# openDucker 2.8.5
+
+- **MIDI CC mapping:** Adds right-click MIDI CC parameter assignments saved with the session.
+
 # openDucker 2.8.4
 
 - **Buffer safety:** Guards `DuckerProcessor::process` against 0-channel and mismatched bus buffers before reading samples.
