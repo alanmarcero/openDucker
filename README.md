@@ -2,7 +2,7 @@
 
 **Automatic volume ducking and sidechain effects.** Use openDucker on a bass, pad, lead, or bus to make space around a kick. Choose a trigger, shape one of 16 curves, and add effects that follow the curve.
 
-[Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest) · [Download the latest release](https://github.com/alanmarcero/openDucker/releases/latest)
+[Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) · [Download the latest release](https://github.com/alanmarcero/openDucker-releases/releases/latest)
 
 ## Beta
 
@@ -39,7 +39,7 @@ Drag a bar to change it, click it to type a value, or Alt-click it to reset it. 
 
 ## Install and compatibility
 
-openDucker runs as a DAW plugin. It uses host tempo, MIDI, or sidechain audio. Install it with OpenVST Manager or download a package from the [latest release](https://github.com/alanmarcero/openDucker/releases/latest).
+openDucker runs as a DAW plugin. It uses host tempo, MIDI, or sidechain audio. Install it with OpenVST Manager or download a package from the [latest release](https://github.com/alanmarcero/openDucker-releases/releases/latest).
 
 | Platform | Formats |
 | --- | --- |
