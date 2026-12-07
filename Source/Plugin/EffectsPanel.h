@@ -2,22 +2,22 @@
 #include "MidiCcControls.h"
 #include "PluginProcessor.h"
 
-/// Suppresses normal click/drag/release on right-click so only the parameter lock menu opens.
+/// Suppresses normal click/drag/release on right-click or Alt-click so only the parameter menu opens.
 template <typename Base>
 class LockableControl : public Base {
 public:
     using Base::Base;
     void mouseDown(const juce::MouseEvent& e) override {
-        if(!e.mods.isPopupMenu()) Base::mouseDown(e);
+        if(!(e.mods.isPopupMenu() || e.mods.isAltDown())) Base::mouseDown(e);
     }
     void mouseDrag(const juce::MouseEvent& e) override {
-        if(!e.mods.isPopupMenu()) Base::mouseDrag(e);
+        if(!(e.mods.isPopupMenu() || e.mods.isAltDown())) Base::mouseDrag(e);
     }
     void mouseDoubleClick(const juce::MouseEvent& e) override {
-        if(!e.mods.isPopupMenu()) Base::mouseDoubleClick(e);
+        if(!(e.mods.isPopupMenu() || e.mods.isAltDown())) Base::mouseDoubleClick(e);
     }
     void mouseUp(const juce::MouseEvent& e) override {
-        if(!e.mods.isPopupMenu()) Base::mouseUp(e);
+        if(!(e.mods.isPopupMenu() || e.mods.isAltDown())) Base::mouseUp(e);
     }
 };
 

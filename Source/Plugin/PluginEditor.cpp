@@ -55,27 +55,12 @@ int triggerModeIndex(const DuckerProcessor& owner) {
     return juce::roundToInt(owner.midiCc.valueFor("trigger"));
 }
 
-void drawPadlockBadge(juce::Graphics& g, juce::Rectangle<float> badge, float alpha) {
-    g.setColour(look::ink.withAlpha(0.82f * alpha));
-    g.fillRoundedRectangle(badge, 3.0f);
-    g.setColour(look::yellow.withAlpha(alpha));
-    const float cx = badge.getCentreX(), cy = badge.getY() + 5.0f;
-    juce::Path shackle;
-    shackle.addCentredArc(cx, cy, 2.2f, 2.4f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
-    g.strokePath(shackle, juce::PathStrokeType(1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    const juce::Rectangle<float> body {cx - 3.2f, cy, 6.4f, 5.0f};
-    g.fillRoundedRectangle(body, 1.2f);
-    g.setColour(look::ink.withAlpha(alpha));
-    g.fillEllipse(cx - 0.8f, body.getCentreY() - 0.8f, 1.6f, 1.6f);
-}
-
 void showParamLockMenu(DuckerProcessor& owner, juce::Component& target, const juce::String& paramId, std::function<void()> onDone) {
     auto* param = owner.parameters.getParameter(paramId);
     if(param == nullptr) return;
     const bool locked = owner.isParamLocked(paramId);
     juce::PopupMenu menu;
-    menu.addItem(1, juce::String(locked ? "Unlock " : "Lock ") + param->getName(64));
-    if(owner.hasLockedParams()) menu.addItem(2, "Unlock all parameters");
+    menu.addItem(1, "Lock Param", true, locked);
     juce::PopupMenu cc;
     owner.midiCc.addMenuItems(cc, paramId);
     menu.addSubMenu("MIDI CC", cc);
@@ -88,8 +73,7 @@ void showParamLockMenu(DuckerProcessor& owner, juce::Component& target, const ju
         [&owner, safeTarget, paramId, locked, values = std::move(valueItems), callback = std::move(onDone)](int result) {
         if(safeTarget == nullptr || result == 0) return;
         if(result == 1) owner.setParamLocked(paramId, !locked);
-        if(result == 2) owner.unlockAllParams();
-        if(result != 1 && result != 2 && !owner.midiCc.applyMenuItem(paramId, result))
+        if(result != 1 && !owner.midiCc.applyMenuItem(paramId, result))
             owner.midiCc.applyValueMenuItem(paramId, result, values);
         if(callback) callback();
     });
@@ -434,7 +418,7 @@ void CurveDisplay::mouseMove(const juce::MouseEvent& e) {
     setMouseCursor(overHandle(e.position) ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
 }
 void CurveDisplay::mouseDown(const juce::MouseEvent& e) {
-    if(e.mods.isPopupMenu()) {
+    if(e.mods.isPopupMenu() || e.mods.isAltDown()) {
         if(overHandle(e.position)) {
             juce::Component::SafePointer<CurveDisplay> safeThis(this);
             showParamLockMenu(owner, *this, "length", [safeThis] {
@@ -470,7 +454,7 @@ void CurveDisplay::mouseUp(const juce::MouseEvent&) {
     owner.parameters.getParameter("length")->endChangeGesture();
 }
 void CurveDisplay::mouseDoubleClick(const juce::MouseEvent& e) {
-    if(e.mods.isPopupMenu() || !overHandle(e.position)) return;
+    if((e.mods.isPopupMenu() || e.mods.isAltDown()) || !overHandle(e.position)) return;
     auto* parameter = owner.parameters.getParameter("length");
     parameter->beginChangeGesture(); parameter->setValueNotifyingHost(1.0f); parameter->endChangeGesture();
 }
@@ -596,7 +580,6 @@ void CurveDisplay::paint(juce::Graphics& g) {
 
     // Draggable slope handle. It widens to show the slope value while dragging.
     const auto handle = handleBounds();
-    const bool lengthLocked = owner.isParamLocked("length");
     g.setColour(look::panel.brighter(0.15f));
     g.fillRoundedRectangle(handle, 4);
     g.setColour(look::muted.withAlpha(0.4f));
@@ -605,16 +588,14 @@ void CurveDisplay::paint(juce::Graphics& g) {
         drawText(g, owner.parameters.getParameter("length")->getCurrentValueAsText(), handle, 13.0f, look::paper);
     } else {
         g.setColour(look::paper);
-        const float gripCenter = handle.getCentreX() - (lengthLocked ? 4.0f : 0.0f);
+        const float gripCenter = handle.getCentreX();
         for(int line = -1; line <= 1; ++line)
             g.fillRect(gripCenter + static_cast<float>(line) * 5.0f - 1, handle.getY() + 6, 2.0f, 16.0f);
     }
-    if(lengthLocked)
-        drawPadlockBadge(g, {handle.getRight() - 12.0f, handle.getY() + 2.0f, 10.0f, 12.0f}, 1.0f);
 }
 
 DuckerEditor::DuckerEditor(DuckerProcessor& p) : AudioProcessorEditor(p), owner(p), theme(p), display(p), effectsPanel(p),
-    suiteBar(p, {look::panel, look::paper, look::muted, look::yellow, look::mint, look::background}), lockOverlay(p) {
+    suiteBar(p, {look::panel, look::paper, look::muted, look::yellow, look::mint, look::background}), paramMenuListener(p) {
     setLookAndFeel(&theme);
     boothSpeaker = juce::Drawable::createFromImageData(BinaryData::boothspeaker_svg, BinaryData::boothspeaker_svgSize);
     auto heroDuck = juce::ImageCache::getFromMemory(BinaryData::cyberduckhero_png, BinaryData::cyberduckhero_pngSize);
@@ -778,20 +759,18 @@ DuckerEditor::DuckerEditor(DuckerProcessor& p) : AudioProcessorEditor(p), owner(
         content.addAndMakeVisible(*button);
         curveButtons.push_back(std::move(button));
     }
-    content.addAndMakeVisible(lockOverlay);
-    content.addMouseListener(&lockOverlay, true);
+    content.addMouseListener(&paramMenuListener, true);
     const auto selectInGroup = [](auto& buttons, float value) {
         for(size_t i = 0; i < buttons.size(); ++i) buttons[i].setToggleState(static_cast<int>(i) == juce::roundToInt(value), juce::dontSendNotification);
     };
     rateAttachment = std::make_unique<juce::ParameterAttachment>(*p.parameters.getParameter("rate"),
-        [this, selectInGroup](float value) { selectInGroup(rateButtons, value); lockOverlay.repaint(); }, nullptr);
+        [selectInGroup, this](float value) { selectInGroup(rateButtons, value); }, nullptr);
     triggerAttachment = std::make_unique<juce::ParameterAttachment>(*p.parameters.getParameter("trigger"),
-        [this, selectInGroup](float value) { selectInGroup(triggerButtons, value); refreshActivity(); lockOverlay.repaint(); repaint(); }, nullptr);
+        [selectInGroup, this](float value) { selectInGroup(triggerButtons, value); refreshActivity(); repaint(); }, nullptr);
     curveAttachment = std::make_unique<juce::ParameterAttachment>(*p.parameters.getParameter("curve"),
         [this](float value) {
             for(size_t i = 0; i < curveButtons.size(); ++i) curveButtons[i]->setToggleState(static_cast<int>(i) == juce::roundToInt(value), juce::dontSendNotification);
             display.repaint();
-            lockOverlay.repaint();
         }, nullptr);
     rateAttachment->sendInitialUpdate(); triggerAttachment->sendInitialUpdate(); curveAttachment->sendInitialUpdate();
     setResizable(true, true);
@@ -801,7 +780,7 @@ DuckerEditor::DuckerEditor(DuckerProcessor& p) : AudioProcessorEditor(p), owner(
     startTimerHz(refreshHz);
 }
 
-DuckerEditor::~DuckerEditor() { content.removeMouseListener(&lockOverlay); stopTimer(); setLookAndFeel(nullptr); }
+DuckerEditor::~DuckerEditor() { content.removeMouseListener(&paramMenuListener); stopTimer(); setLookAndFeel(nullptr); }
 
 void DuckerEditor::configureBar(juce::Slider& slider, const char* id, const juce::String& name, const char* tip) {
     slider.setComponentID(id); slider.setName(name); slider.setTitle(name); slider.setTooltip(tip);
@@ -829,6 +808,7 @@ void DuckerEditor::stepCurve(int delta) {
 void DuckerEditor::showMenu() {
     juce::PopupMenu popup;
     popup.addItem(20, "Reset slope and shift");
+    popup.addItem(22, "Lock Param", true, owner.isParamLocked("bypass"));
     juce::PopupMenu bypassCc;
     owner.midiCc.addMenuItems(bypassCc, "bypass");
     popup.addSubMenu("Bypass MIDI CC", bypassCc);
@@ -837,6 +817,7 @@ void DuckerEditor::showMenu() {
     popup.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(menu), [this, safeThis](int result) {
         if (safeThis == nullptr) return;
         owner.midiCc.applyMenuItem("bypass", result);
+        if(result == 22) owner.setParamLocked("bypass", !owner.isParamLocked("bypass"));
         if(result == 20) for(const auto* id : {"length", "shift"}) {
             auto* parameter = owner.parameters.getParameter(id);
             parameter->beginChangeGesture(); parameter->setValueNotifyingHost(parameter->getDefaultValue()); parameter->endChangeGesture();
@@ -936,7 +917,6 @@ void DuckerEditor::resized() {
     detectorMonitorButton.setBounds(area(834, 496, 150, 40));
 
     effectsPanel.setBounds(area(22, 552, 962, 198));
-    lockOverlay.setBounds(content.getLocalBounds());
 }
 
 void DuckerEditor::paintDuckBooth(juce::Graphics& g, juce::Rectangle<float> area, float s) {
@@ -1058,54 +1038,8 @@ bool DuckerEditor::keyPressed(const juce::KeyPress& key) {
     return false;
 }
 
-void ParamLockOverlay::paint(juce::Graphics& g) {
-    if(auto* parent = getParentComponent()) paintLocksIn(g, *parent);
-}
-
-void ParamLockOverlay::paintLocksIn(juce::Graphics& g, juce::Component& parent) {
-    for(int i = 0; i < parent.getNumChildComponents(); ++i) {
-        auto* child = parent.getChildComponent(i);
-        if(child == this || !child->isVisible()) continue;
-        const auto& props = child->getProperties();
-        if(props.contains("paramLockId")) {
-            const auto paramId = props["paramLockId"].toString();
-            if(owner.isParamLocked(paramId)) {
-                const bool isRadioGroup = paramId == "rate" || paramId == "trigger" || paramId == "curve";
-                auto* button = dynamic_cast<juce::Button*>(child);
-                if(!isRadioGroup || (button != nullptr && button->getToggleState())) {
-                    const auto bounds = getLocalArea(child, child->getLocalBounds().toFloat());
-                    constexpr float badgeW = 12.0f, badgeH = 13.0f;
-                    juce::Rectangle<float> badge {
-                        bounds.getRight() - badgeW - 2.0f,
-                        bounds.getY() + 2.0f,
-                        badgeW, badgeH
-                    };
-                    if(auto* slider = dynamic_cast<juce::Slider*>(child);
-                       slider != nullptr && slider->getSliderStyle() == juce::Slider::RotaryHorizontalVerticalDrag) {
-                        juce::Point<float> centre;
-                        float radius = 0.0f;
-                        if(slider->getComponentID() == "mix") {
-                            const auto knobArea = bounds.withTrimmedBottom(bounds.getHeight() * 0.16f);
-                            centre = knobArea.getCentre();
-                            radius = std::min(knobArea.getWidth(), knobArea.getHeight()) * 0.46f;
-                        } else {
-                            const float s = bounds.getHeight() / 104.0f;
-                            centre = {bounds.getCentreX(), bounds.getY() + 28.5f * s};
-                            radius = 23.0f * s;
-                        }
-                        badge = juce::Rectangle<float>(badgeW, badgeH)
-                            .withCentre(centre + juce::Point<float>(radius * 0.85f, -radius * 0.85f));
-                    }
-                    drawPadlockBadge(g, badge, child->getAlpha());
-                }
-            }
-        }
-        if(child->getNumChildComponents() > 0) paintLocksIn(g, *child);
-    }
-}
-
-void ParamLockOverlay::mouseDown(const juce::MouseEvent& e) {
-    if(!e.mods.isPopupMenu()) return;
+void ParamMenuListener::mouseDown(const juce::MouseEvent& e) {
+    if(!(e.mods.isPopupMenu() || e.mods.isAltDown())) return;
     auto* target = e.originalComponent;
     if (target != nullptr && target->getComponentID() == "menu") {
         owner.midiCc.showAllParametersMenu(*target);
@@ -1120,10 +1054,8 @@ void ParamLockOverlay::mouseDown(const juce::MouseEvent& e) {
         target = target->getParentComponent();
     }
     if(paramId.isEmpty() || target == nullptr) return;
-    juce::Component::SafePointer<ParamLockOverlay> safeThis(this);
     juce::Component::SafePointer<juce::Component> safeTarget(target);
-    showParamLockMenu(owner, *target, paramId, [safeThis, safeTarget] {
+    showParamLockMenu(owner, *target, paramId, [safeTarget] {
         if(safeTarget != nullptr) safeTarget->repaint();
-        if(safeThis != nullptr) safeThis->repaint();
     });
 }

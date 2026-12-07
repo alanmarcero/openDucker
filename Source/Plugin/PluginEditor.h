@@ -18,13 +18,11 @@ inline void bindParamLock(juce::Component& control, const char* paramId) {
     control.getProperties().set("paramLockId", juce::String(paramId));
 }
 
-class ParamLockOverlay final : public juce::Component {
+class ParamMenuListener final : public juce::MouseListener {
 public:
-    explicit ParamLockOverlay(DuckerProcessor& p) : owner(p) { setInterceptsMouseClicks(false, false); }
-    void paint(juce::Graphics&) override;
+    explicit ParamMenuListener(DuckerProcessor& p) : owner(p) {}
     void mouseDown(const juce::MouseEvent&) override;
 private:
-    void paintLocksIn(juce::Graphics&, juce::Component&);
     DuckerProcessor& owner;
 };
 
@@ -123,7 +121,7 @@ private:
         previous {GlyphButton::Glyph::Previous}, next {GlyphButton::Glyph::Next},
         previousBank {GlyphButton::Glyph::PreviousBank}, nextBank {GlyphButton::Glyph::NextBank};
     std::vector<std::unique_ptr<CurveButton>> curveButtons;
-    ParamLockOverlay lockOverlay;
+    ParamMenuListener paramMenuListener;
     std::unique_ptr<juce::Drawable> boothSpeaker;
     juce::Image mascot, faceplate;
     juce::TooltipWindow tooltips {this, 600};
