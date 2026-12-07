@@ -79,12 +79,18 @@ void showParamLockMenu(DuckerProcessor& owner, juce::Component& target, const ju
     juce::PopupMenu cc;
     owner.midiCc.addMenuItems(cc, paramId);
     menu.addSubMenu("MIDI CC", cc);
+    juce::PopupMenu valueMenu;
+    std::vector<float> valueItems;
+    owner.midiCc.addValueMenuItems(valueMenu, paramId, valueItems);
+    menu.addSubMenu("Value", valueMenu);
     juce::Component::SafePointer<juce::Component> safeTarget(&target);
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target), [&owner, safeTarget, paramId, locked, callback = std::move(onDone)](int result) {
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target),
+        [&owner, safeTarget, paramId, locked, values = std::move(valueItems), callback = std::move(onDone)](int result) {
         if(safeTarget == nullptr || result == 0) return;
         if(result == 1) owner.setParamLocked(paramId, !locked);
-        else if(result == 2) owner.unlockAllParams();
-        else owner.midiCc.applyMenuItem(paramId, result);
+        if(result == 2) owner.unlockAllParams();
+        if(result != 1 && result != 2 && !owner.midiCc.applyMenuItem(paramId, result))
+            owner.midiCc.applyValueMenuItem(paramId, result, values);
         if(callback) callback();
     });
 }
