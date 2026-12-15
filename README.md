@@ -1,53 +1,78 @@
-# openDucker 2
+# openDucker
 
-**Automatic volume ducking and sidechain effects.** Use openDucker on a bass, pad, lead, or bus to make space around a kick. Choose a trigger, shape one of 16 curves, and add effects that follow the curve.
+Volume ducking and sidechain effects plugin for making rhythmic space around kicks and percussion. Supports host-synced, MIDI, and filtered audio sidechain triggering with 16 editable curves, optional low-band ducking, lookahead, and a built-in duckable effects rack.
 
-[Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) · [Download the latest release](https://github.com/alanmarcero/openDucker-releases/releases/latest)
+[Download latest release](https://github.com/alanmarcero/openDucker-releases/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
-## Beta
+![openDucker](docs/screenshots/preview.png)
 
-All of these plugins are in beta. The macOS and Linux builds are not up to date, so the Windows build is the one to use for now. A plugin can change dramatically from one release to the next, but the goal is for each one to keep getting better.
+## Features and controls
 
-![openDucker in Sync mode](docs/screenshots/preview.png)
+openDucker supports mono and stereo main audio with an optional mono or stereo sidechain input bus and 64-bit double-precision processing. With Lookahead set to Off, the plugin adds zero latency; Lookahead up to 5.0 ms reports its exact delay to the host.
 
-*Native editor capture. [See capture details](docs/SCREENSHOTS.md).*
-
-## Features
-
-- **Triggers:** Sync follows host transport. MIDI starts the curve on each note. Audio starts it when the detector crosses Threshold. Audio uses the sidechain input, or the main input when no sidechain is connected.
-- **Audition** plays a short impact through the curve and effects. The two booth speakers pulse with each host beat in all three trigger modes and hold when playback stops. Without transport data they follow the audio sample clock.
-- **Curves:** Choose from 16 shapes. Set the cycle to 1/8, 1/4, 1/2, or 1/1. Set Slope with its bar or drag the slope handle to shape recovery. Double-click the handle to reset it. Shift moves the curve against the beat.
-- **Retrigger:** Choose whether a new trigger restarts a running curve. When off, new triggers wait until the curve ends.
-- **Audio detection:** Set Threshold from −60 to 0 dB. Detector HPF and LPF isolate the trigger range. Listen monitors the filtered detector signal. Set either filter to Off to bypass it. Off is at the left end of the HPF and the right end of the LPF. In Audio mode, a meter at the right of the curve view shows the detector level against Threshold. The status light flashes on each MIDI or audio trigger.
-- **Low-band ducking:** Turn on Low band to duck frequencies below a selected point from 30 Hz to 1 kHz. Use the headphone control to solo that band.
-- **Effects rack:** Turn on FX On to add tempo-synced stereo or ping-pong Delay, Reverb, Sustain, and Destroy.
-- **Delay and Reverb:** Delay syncs from 1/32 note to one bar and has feedback and bass/treble shelves. Reverb offers modulated Room, Hall, or Plate types. Set decay from 0.2 to 25 seconds, stereo width, and bass/treble shelves. Set FX Mix and output trim from −24 to +12 dB. The output meter shows peaks.
-- **Effects routing:** Choose whether to duck the dry signal, effects, or both. Place ducking before or after the effects. Route Delay and Reverb in series or parallel.
-- **Display and menu:** The curve view draws the incoming audio behind the duck curve and keeps it locked to the host cycle. A connected sidechain is shown there; otherwise the main input is shown. Output level stays on the same grid. Hide or show the effects rack while it continues to process audio. Smoothing softens every duck: Off, Low, Medium, or High. The menu can reset slope and shift.
-- **Presets:** Sixteen factory patches are in the DAW program list and the preset browser. Factory patches stay read-only. Save, rename, and delete your own presets in Documents/Alan Marcero/openDucker/Presets. Search the list and mark favorites. The arrows beside the preset name step through the list, and an asterisk marks unsaved edits.
-- **Undo and compare:** Undo and redo parameter edits with the buttons, or with Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z. Slots A and B each hold a full patch with its own undo history. Copying a slot into the other clears the target slot's history.
-
-Right-click a parameter control and choose **MIDI CC** to assign CC 0–127 or clear its assignment. Right-click **Options** to access every parameter, including host bypass. Assignments stay with the plugin instance across preset changes and are saved with the DAW session.
-
-Sustain raises quieter parts and controls peaks. Destroy offers Tail and Always modes and adds bitcrush, stutter, and drive. MIDI and Audio triggers can work while playback is stopped.
-
-Drag a bar to change it, click it to type a value, or Alt-click it to reset it. All controls support host automation and session recall. The plugin supports mono and stereo audio. Lookahead delays the audio by up to 5 ms so each duck reaches its floor before the transient, and the plugin reports that delay to the host as latency. With Lookahead off, it adds no latency.
-
-![Audio-triggered ducking](docs/screenshots/openDucker-audio.png)
-
-![MIDI trigger with low-band ducking](docs/screenshots/openDucker-band-midi.png)
-
-## Install and compatibility
-
-openDucker runs as a DAW plugin. It uses host tempo, MIDI, or sidechain audio. Install it with OpenVST Manager or download a package from the [latest release](https://github.com/alanmarcero/openDucker-releases/releases/latest).
-
-| Platform | Formats |
+| Section | Controls and behavior |
 | --- | --- |
-| macOS 11 or later, Intel or Apple Silicon | VST3, AU |
-| Windows 10 or later, x64 | VST3 |
+| Triggers | Sync follows host transport; MIDI restarts the curve on note-on events; Audio triggers when the detector crosses Threshold using the sidechain bus (or main input when no sidechain is connected). Includes Retrigger on/off and a Test Impact audition button |
+| Curve and timing | 16 curve shapes, cycle length (1/8, 1/4, 1/2, 1/1), Mix (0% to 100%), Slope length (5% to 100%, also draggable on the curve view), Shift (0% to 100%), Tension (-100% to +100%), Floor (0% to 100%), Smoothing (Off, Low 1 ms, Medium 3 ms, High 8 ms), and Lookahead (Off to 5.0 ms) |
+| Audio detector | Threshold (-60.0 to 0.0 dB), 24 dB/oct Detector HPF and LPF (Off or 1 Hz to 20 kHz), Listen Detector monitor, trigger status light, and a threshold level meter in Audio mode |
+| Low-band ducking | Linkwitz-Riley crossover from 30 Hz to 1 kHz with selectable 12 dB/oct, 24 dB/oct, or 48 dB/oct slope and a solo headphone toggle |
+| Delay | Tempo-synced Mono or Ping-pong delay (1/32, 1/16, 1/8, 1/8 dotted, 1/4, 1/4 dotted, 1/2, 1 bar) with feedback (0% to 95%) and +/-12 dB bass and treble shelves |
+| Reverb | Modulated Room, Hall, or Plate reverb with decay length (0.2 to 25 s), stereo width (0% to 100%), and +/-12 dB bass and treble shelves |
+| Sustain and Destroy | Sustain (0% to 100%) raises quiet passages and controls peaks; Destroy (0% to 100%) operates in Tail or Always mode with anti-aliased bitcrush, stutter, and drive |
+| Effects routing and output | Duck target (Dry, Wet, Both), Ducking position (Before FX, After FX), FX flow (Serial, Parallel), FX Mix (0% to 100%), Output trim (-24.0 to +12.0 dB) with peak meter, collapsible FX panel, and host Bypass |
 
-Rescan plugins in your DAW after installation. The macOS bundle is not notarized.
+Additional editor and session features:
+
+- Beat-locked waveform display plots the incoming sidechain (or main input) and ducked output behind the active curve.
+- 16 read-only factory presets (Classic Pump, Low-Only Pump, Trance Gate, Ducked Reverb, Ducked Delay, Soft Sidechain, Hard 1/4, 1/8 Pump, Destroy Pump, Offbeat Pump, Deep Floor, MIDI Gate, Wide Hall Duck, Kick Trigger, Serial Wash, Pump Room) appear in both the editor browser and the DAW program list.
+- User presets save, rename, delete, search, and favorite under `~/Documents/Alan Marcero/openDucker/Presets`.
+- Undo and redo (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) plus A/B compare slots with independent undo histories and copy actions.
+- Right-click (or Alt-click) any parameter control to assign MIDI CC 0-127, open the Value submenu, or toggle Lock Param across preset loads. Right-click Options to access every parameter including host bypass.
+
+## Screenshots
+
+Sync mode with effects rack active:
+
+![openDucker Sync mode with effects active](docs/screenshots/openDucker-sync.png)
+
+Audio trigger mode:
+
+![openDucker Audio trigger mode](docs/screenshots/openDucker-audio.png)
+
+MIDI trigger mode with low-band ducking:
+
+![openDucker MIDI trigger with low-band ducking](docs/screenshots/openDucker-band-midi.png)
+
+## Formats and platforms
+
+`CMakeLists.txt` defines the following JUCE plugin targets:
+
+| Platform | Target formats |
+| --- | --- |
+| macOS | VST3, AU |
+| Windows | VST3 |
+| Linux | VST3 |
+
+Beta status: all plugins in this collection are in beta and may change substantially between releases. Prebuilt GitHub releases currently ship Windows x64 VST3 binaries (`openDucker-Windows-x64.zip`). Prebuilt macOS and Linux packages are not kept up to date yet; build from source on those platforms if needed.
+
+## Build from source
+
+Requirements: CMake 3.22 or newer, a C++20 compiler, and Git (CMake fetches JUCE 8.0.9 automatically via `FetchContent`). On Linux, install the standard JUCE X11, ALSA, and FreeType development libraries.
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build --output-on-failure
+```
+
+On Windows or other multi-config generators, pass `-C Release` to `ctest`:
+
+```bash
+ctest --test-dir build -C Release --output-on-failure
+```
+
+CMake options: `-DOD_BUILD_PLUGIN=OFF` builds only the core DSP library and core/effects tests; `-DBUILD_TESTING=OFF` disables test targets.
 
 ## License
 
-openDucker is released under AGPL-3.0. See [LICENSE](LICENSE). Third-party components, including JUCE, keep their own licenses; see [third-party notices](THIRD_PARTY.md). This project is not affiliated with or endorsed by Cableguys. Kickstart, Nicky Romero, and Cableguys are trademarks of their respective owners.
+GNU Affero General Public License v3.0 (AGPL-3.0). See [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md). JUCE remains under its own license.
