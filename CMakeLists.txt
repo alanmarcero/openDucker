@@ -38,7 +38,8 @@ if(OD_BUILD_PLUGIN)
         FORMATS ${OD_FORMATS} VST3_CATEGORIES Fx Dynamics
         IS_SYNTH FALSE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE
         IS_MIDI_EFFECT FALSE EDITOR_WANTS_KEYBOARD_FOCUS TRUE
-        COPY_PLUGIN_AFTER_BUILD FALSE)
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
     target_sources(openDucker PRIVATE
         Source/Plugin/PluginProcessor.cpp Source/Plugin/PluginEditor.cpp Source/Plugin/EffectsPanel.cpp Source/Plugin/FactoryPresets.cpp
         Source/suite/ParameterUndo.cpp Source/suite/ABCompare.cpp Source/suite/PresetLibrary.cpp Source/suite/SuiteBar.cpp)
