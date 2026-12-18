@@ -49,9 +49,9 @@ MIDI trigger mode with low-band ducking:
 
 | Platform | Target formats |
 | --- | --- |
-| macOS | VST3, AU |
-| Windows | VST3 |
-| Linux | VST3 |
+| macOS | VST3, AU, Standalone |
+| Windows | VST3, Standalone |
+| Linux | VST3, Standalone |
 
 Beta status: all plugins in this collection are in beta and may change substantially between releases. Prebuilt GitHub releases currently ship Windows x64 VST3 binaries (`openDucker-Windows-x64.zip`). Prebuilt macOS and Linux packages are not kept up to date yet; build from source on those platforms if needed.
 
