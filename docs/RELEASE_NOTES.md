@@ -1,3 +1,8 @@
+# openDucker 2.8.7
+
+- Adds a Standalone app build.
+- Gives the Standalone app its own icon on Windows and macOS.
+
 # openDucker 2.8.6
 
 - **Unified parameter locking:** Makes every parameter lockable via a single Right/Alt-click `Lock Param` menu item and removes separate lock badges.
