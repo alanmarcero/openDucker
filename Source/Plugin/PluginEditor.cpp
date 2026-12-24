@@ -812,7 +812,7 @@ void DuckerEditor::showMenu() {
     juce::PopupMenu bypassCc;
     owner.midiCc.addMenuItems(bypassCc, "bypass");
     popup.addSubMenu("Bypass MIDI CC", bypassCc);
-    popup.addItem(21, "About openDucker 2");
+    popup.addItem(21, "About openDucker");
     juce::Component::SafePointer<DuckerEditor> safeThis(this);
     popup.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(menu), [this, safeThis](int result) {
         if (safeThis == nullptr) return;
@@ -822,8 +822,8 @@ void DuckerEditor::showMenu() {
             auto* parameter = owner.parameters.getParameter(id);
             parameter->beginChangeGesture(); parameter->setValueNotifyingHost(parameter->getDefaultValue()); parameter->endChangeGesture();
         }
-        if(result == 21) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "openDucker 2",
-            "openDucker 2\nFind your bounce with DJ Duck.\nMIT license, github.com/alanmarcero/openDucker");
+        if(result == 21) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "openDucker",
+            "openDucker " JucePlugin_VersionString "\nFind your bounce with DJ Duck.\nAGPL-3.0 license, github.com/alanmarcero/openDucker");
     });
 }
 
