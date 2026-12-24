@@ -256,11 +256,16 @@ template<typename Sample> void testDetectorFilters() {
         const auto value = static_cast<Sample>(0.5 * std::sin(6.283185307179586 * 5000.0 * i / sampleRate));
         audition.setSample(0, i, value); audition.setSample(1, i, value);
     }
+    const juce::AudioBuffer<Sample> input(audition);
     monitor.processBlock(audition, midi);
     double energy = 0;
     for(int i = 24000; i < 48000; ++i) energy += audition.getSample(0, i) * audition.getSample(0, i);
     const double monitoredRms = std::sqrt(energy / 24000.0);
     require(monitoredRms < 0.08, "Detector listen does not output the filtered signal");
+    set(monitor, "bypass", 1);
+    juce::AudioBuffer<Sample> bypassed(input);
+    monitor.processBlock(bypassed, midi);
+    require(bypassed.getSample(0, 47999) == input.getSample(0, 47999), "Bypass outputs the detector listen signal");
 }
 double tone(const std::vector<double>& signal, double hertz, long first, long last) {
     double sine = 0, cosine = 0;

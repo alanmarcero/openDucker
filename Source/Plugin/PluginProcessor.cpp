@@ -424,9 +424,9 @@ void DuckerProcessor::processRange(juce::AudioBuffer<Sample>& buffer, juce::Midi
         const double postGain = 1 + (ducked - 1) * postMask;
         double left = ((1 - mix) * dryLeft + mix * wet.left * postGain) * trim;
         double right = ((1 - mix) * dryRight + mix * wet.right * postGain) * trim;
+        if(detectorMonitor) { left = detectorLeft; right = detectorRight; }
         left = input.left + (left - input.left) * active;
         right = input.right + (right - input.right) * active;
-        if(detectorMonitor) { left = detectorLeft; right = detectorRight; }
         const double monoOut = (left + right) * 0.5;
         main.setSample(0, sample, static_cast<Sample>(stereo ? left : monoOut));
         if(stereo) main.setSample(1, sample, static_cast<Sample>(right));
