@@ -47,6 +47,14 @@ if(OD_BUILD_PLUGIN)
     target_compile_definitions(openDucker PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
     target_link_libraries(openDucker PRIVATE ducker_core DuckAssets juce::juce_audio_utils
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    if(APPLE)
+        # The JUCE build steps leave the bundle signatures invalid. Sign each bundle again last.
+        foreach(format IN LISTS OD_FORMATS)
+            add_custom_command(TARGET openDucker_${format} POST_BUILD
+                COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:openDucker_${format}>"
+                VERBATIM)
+        endforeach()
+    endif()
     if(BUILD_TESTING)
         add_executable(ducker_plugin_tests Tools/PluginTests.cpp)
         target_link_libraries(ducker_plugin_tests PRIVATE openDucker ducker_core DuckAssets juce::juce_audio_utils)
