@@ -1275,7 +1275,9 @@ int main(int argc, char** argv) {
         p.reset(); render<float>(p, host, 0, 22500 * 3, true);
         save(*editor, output, "openDucker-band-midi.png");
         juce::MemoryBlock state; p.getStateInformation(state);
-        DuckerProcessor restored; restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+        DuckerProcessor restored;
+        restored.parameters.getParameter("bandOn")->setValueNotifyingHost(0.6f);
+        restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
         for(auto* parameter : p.getParameters()) {
             const auto* identified = dynamic_cast<juce::AudioProcessorParameterWithID*>(parameter);
             require(identified != nullptr && std::abs(restored.parameters.getParameter(identified->paramID)->getValue() - parameter->getValue()) < 1e-6f, "Session recall misses a parameter");
