@@ -1,3 +1,10 @@
+# openDucker 2.8.8
+
+- Bypass passes the input while Listen Detector is on. It played the detector signal.
+- The About dialog shows the AGPL-3.0 license and the build version (it said MIT and version 2).
+- The mascot art in the editor and in the README screenshots shows no DJ hardware logos (four were readable).
+- Switch parameters restore as fully on or off when a session loads.
+
 # openDucker 2.8.7
 
 - Adds a Standalone app build.
