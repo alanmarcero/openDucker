@@ -1,3 +1,7 @@
+# openDucker 2.8.9
+
+- Wrapped asynchronous popup menu callbacks in `juce::Component::SafePointer`, added bar double-click default reset and formatted direct value entry (`0` on dB controls sets `0.0 dB`), and guarded text-field keyboard shortcuts.
+
 # openDucker 2.8.8
 
 - Bypass passes the input while Listen Detector is on. It played the detector signal.
