@@ -10,12 +10,15 @@ public:
     PresetBrowser(SuiteHost& hostIn, Palette paletteIn, std::function<void()> changedIn)
         : host(hostIn), palette(paletteIn), changed(std::move(changedIn)) {
         const auto style = [&](juce::TextEditor& editor) {
+            editor.setJustification(juce::Justification::centredLeft);
             editor.setColour(juce::TextEditor::backgroundColourId, palette.panel);
             editor.setColour(juce::TextEditor::textColourId, palette.text);
             editor.setColour(juce::TextEditor::outlineColourId, palette.muted.withAlpha(0.4f));
             editor.setColour(juce::TextEditor::highlightColourId, palette.highlight.withAlpha(0.45f));
         };
         search.setComponentID("presetSearch");
+        search.setTitle("Search presets");
+        search.setTooltip("Filter presets by name.");
         search.setTextToShowWhenEmpty("Search presets", palette.muted);
         search.onTextChange = [this] { clearConfirm(); rebuild(); };
         search.onEscapeKey = [this] {
@@ -24,14 +27,19 @@ public:
         };
         style(search);
         name.setComponentID("presetName");
+        name.setTitle("Preset name");
+        name.setTooltip("Name for saving or renaming a user preset.");
         name.setTextToShowWhenEmpty("Preset name", palette.muted);
         name.onTextChange = [this] { if(confirmingAction == ConfirmAction::Replace) clearConfirm(); };
         name.onReturnKey = [this] { saveCurrent(); };
         name.onEscapeKey = [this] { clearConfirm(); };
         style(name);
         save.setButtonText("Save"); save.setTitle("Save"); save.setComponentID("presetSave");
+        save.setTooltip("Save the current settings as a user preset.");
         renameButton.setButtonText("Rename"); renameButton.setTitle("Rename"); renameButton.setComponentID("presetRename");
+        renameButton.setTooltip("Rename the selected user preset.");
         removeButton.setButtonText("Delete"); removeButton.setTitle("Delete"); removeButton.setComponentID("presetDelete");
+        removeButton.setTooltip("Delete the selected user preset.");
         save.onClick = [this] { saveCurrent(); };
         renameButton.onClick = [this] { renameCurrent(); };
         removeButton.onClick = [this] { deleteCurrent(); };
@@ -84,7 +92,7 @@ public:
         rows.clear();
         const auto entries = host.presets().filtered(search.getText());
         for(const auto& entry : entries) {
-            auto row = std::make_unique<juce::TextButton>((entry.favorite ? "* " : "") + entry.name + (entry.factory ? "" : "  ·"));
+            auto row = std::make_unique<SuiteButton>((entry.favorite ? "* " : "") + entry.name + (entry.factory ? "" : "  ·"));
             row->setComponentID(entry.factory ? "factoryPreset" : "userPreset");
             row->setTitle(entry.name);
             row->setTooltip(entry.factory ? "Factory preset" : "User preset");
@@ -205,11 +213,11 @@ private:
     Palette palette;
     std::function<void()> changed;
     juce::TextEditor search, name;
-    juce::TextButton save, renameButton, removeButton;
+    SuiteButton save, renameButton, removeButton;
     juce::Viewport viewport;
     juce::Component list;
     juce::Label error;
-    std::vector<std::unique_ptr<juce::TextButton>> rows;
+    std::vector<std::unique_ptr<SuiteButton>> rows;
     juce::String selected;
     bool selectedFactory = true;
     ConfirmAction confirmingAction = ConfirmAction::None;

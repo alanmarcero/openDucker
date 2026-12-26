@@ -55,12 +55,42 @@ int triggerModeIndex(const DuckerProcessor& owner) {
     return juce::roundToInt(owner.midiCc.valueFor("trigger"));
 }
 
+void showValueEntryDialog(DuckerProcessor& owner, juce::Component& target, const juce::String& paramId, std::function<void()> onDone) {
+    auto* param = owner.parameters.getParameter(paramId);
+    if(param == nullptr) return;
+    auto* dialog = new juce::AlertWindow("Enter Value", param->getName(128), juce::MessageBoxIconType::NoIcon, &target);
+    dialog->addTextEditor("value", param->getCurrentValueAsText(), param->getLabel());
+    dialog->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    dialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<juce::Component> safeTarget(&target);
+    juce::Component::SafePointer<juce::AlertWindow> safeDialog(dialog);
+    dialog->enterModalState(true, juce::ModalCallbackFunction::create(
+        [&owner, safeTarget, safeDialog, paramId, callback = std::move(onDone)](int modalResult) {
+            if(modalResult != 1 || safeTarget == nullptr || safeDialog == nullptr) return;
+            auto* p = owner.parameters.getParameter(paramId);
+            auto* editor = safeDialog->getTextEditor("value");
+            if(p == nullptr || editor == nullptr) return;
+            const auto typed = editor->getText().trim();
+            if(typed.isEmpty()) return;
+            owner.midiCc.clearOverride(paramId);
+            p->beginChangeGesture();
+            p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->getValueForText(typed)));
+            p->endChangeGesture();
+            if(callback) callback();
+        }), true);
+}
+
 void showParamLockMenu(DuckerProcessor& owner, juce::Component& target, const juce::String& paramId, std::function<void()> onDone) {
     auto* param = owner.parameters.getParameter(paramId);
     if(param == nullptr) return;
     const bool locked = owner.isParamLocked(paramId);
+    const bool canTypeValue = dynamic_cast<juce::Slider*>(&target) != nullptr
+        || (dynamic_cast<juce::AudioParameterChoice*>(param) == nullptr && dynamic_cast<juce::AudioParameterBool*>(param) == nullptr);
     juce::PopupMenu menu;
     menu.addItem(1, "Lock Param", true, locked);
+    menu.addItem(2, "Reset to Default");
+    if(canTypeValue) menu.addItem(3, "Enter Value...");
+    menu.addSeparator();
     juce::PopupMenu cc;
     owner.midiCc.addMenuItems(cc, paramId);
     menu.addSubMenu("MIDI CC", cc);
@@ -73,7 +103,24 @@ void showParamLockMenu(DuckerProcessor& owner, juce::Component& target, const ju
         [&owner, safeTarget, paramId, locked, values = std::move(valueItems), callback = std::move(onDone)](int result) {
         if(safeTarget == nullptr || result == 0) return;
         if(result == 1) owner.setParamLocked(paramId, !locked);
-        if(result != 1 && !owner.midiCc.applyMenuItem(paramId, result))
+        if(result == 2) {
+            if(auto* p = owner.parameters.getParameter(paramId)) {
+                owner.midiCc.clearOverride(paramId);
+                p->beginChangeGesture();
+                p->setValueNotifyingHost(p->getDefaultValue());
+                p->endChangeGesture();
+            }
+        }
+        if(result == 3) {
+            if(auto* slider = dynamic_cast<juce::Slider*>(safeTarget.getComponent());
+               slider != nullptr && slider->getTextBoxPosition() != juce::Slider::NoTextBox && slider->isTextBoxEditable()) {
+                slider->showTextBox();
+                return;
+            }
+            showValueEntryDialog(owner, *safeTarget, paramId, callback);
+            return;
+        }
+        if(result > 3 && !owner.midiCc.applyMenuItem(paramId, result))
             owner.midiCc.applyValueMenuItem(paramId, result, values);
         if(callback) callback();
     });
@@ -368,6 +415,12 @@ CurveDisplay::CurveDisplay(DuckerProcessor& p) : owner(p), seenTriggers(p.trigge
     setName("Ducking curve");
     setTooltip("Incoming audio sits behind the duck curve, locked to the host cycle. Sidechain is used when connected, otherwise the main input. Drag the handle to adjust slope length; double-click to reset. "
         "In Audio mode, the meter at the right shows the detector level against Threshold. Click the meter to clear its clip light.");
+}
+
+CurveDisplay::~CurveDisplay() {
+    if(!dragging) return;
+    dragging = false;
+    owner.parameters.getParameter("length")->endChangeGesture();
 }
 
 void CurveDisplay::tick() {
@@ -791,6 +844,8 @@ void DuckerEditor::configureBar(juce::Slider& slider, const char* id, const juce
     // The theme creates the box, so the bar must be in the editor first.
     slider.setTextBoxStyle(juce::Slider::TextBoxLeft, false, 0, 0);
     barAttachments.push_back(std::make_unique<SliderAttachment>(owner.parameters, id, slider));
+    if(auto* parameter = owner.parameters.getParameter(id))
+        slider.setDoubleClickReturnValue(true, parameter->convertFrom0to1(parameter->getDefaultValue()));
 }
 
 void DuckerEditor::setChoice(const char* id, int index) {
@@ -814,12 +869,13 @@ void DuckerEditor::showMenu() {
     popup.addSubMenu("Bypass MIDI CC", bypassCc);
     popup.addItem(21, "About openDucker");
     juce::Component::SafePointer<DuckerEditor> safeThis(this);
-    popup.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(menu), [this, safeThis](int result) {
+    popup.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(menu), [safeThis](int result) {
         if (safeThis == nullptr) return;
-        owner.midiCc.applyMenuItem("bypass", result);
-        if(result == 22) owner.setParamLocked("bypass", !owner.isParamLocked("bypass"));
+        auto& proc = safeThis->owner;
+        proc.midiCc.applyMenuItem("bypass", result);
+        if(result == 22) proc.setParamLocked("bypass", !proc.isParamLocked("bypass"));
         if(result == 20) for(const auto* id : {"length", "shift"}) {
-            auto* parameter = owner.parameters.getParameter(id);
+            auto* parameter = proc.parameters.getParameter(id);
             parameter->beginChangeGesture(); parameter->setValueNotifyingHost(parameter->getDefaultValue()); parameter->endChangeGesture();
         }
         if(result == 21) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "openDucker",
@@ -1022,6 +1078,8 @@ void DuckerEditor::paint(juce::Graphics& g) {
 }
 
 bool DuckerEditor::keyPressed(const juce::KeyPress& key) {
+    if(dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
+        return false;
     const bool command = key.getModifiers().isCommandDown();
     const auto code = juce::CharacterFunctions::toUpperCase(static_cast<juce::juce_wchar>(key.getKeyCode()));
     if(command && code == 'Z') {
@@ -1040,6 +1098,7 @@ bool DuckerEditor::keyPressed(const juce::KeyPress& key) {
 
 void ParamMenuListener::mouseDown(const juce::MouseEvent& e) {
     if(!(e.mods.isPopupMenu() || e.mods.isAltDown())) return;
+    if(dynamic_cast<const juce::TextEditor*>(e.originalComponent) != nullptr) return;
     auto* target = e.originalComponent;
     if (target != nullptr && target->getComponentID() == "menu") {
         owner.midiCc.showAllParametersMenu(*target);

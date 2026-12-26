@@ -726,6 +726,14 @@ void testControls(DuckerProcessor& p, juce::AudioProcessorEditor& editor) {
     auto& lowPass = control<juce::Slider>(editor, "detectorLpf");
     require(lowPass.valueToProportionOfLength(0) > 0.999 && lowPass.valueToProportionOfLength(20000) < 0.99 && lowPass.valueToProportionOfLength(1) < 0.001,
         "The detector LPF does not put Off at the right end");
+    require(band.isDoubleClickReturnEnabled() && std::abs(band.getDoubleClickReturnValue() - 150.0) < 1e-3,
+        "Band bar double-click reset default is missing");
+    require(slopeBar.isDoubleClickReturnEnabled() && std::abs(slopeBar.getDoubleClickReturnValue() - 100.0) < 1e-3,
+        "Slope bar double-click reset default is missing");
+    require(smoothingBar.isDoubleClickReturnEnabled() && std::abs(smoothingBar.getDoubleClickReturnValue() - 1.0) < 1e-3,
+        "Smoothing bar double-click reset default is missing");
+    require(lookaheadBar.isDoubleClickReturnEnabled() && std::abs(lookaheadBar.getDoubleClickReturnValue()) < 1e-3,
+        "Lookahead bar double-click reset default is missing");
     set(p, "bandOn", 0); set(p, "bandSolo", 0); set(p, "shift", 0); set(p, "tension", 0); set(p, "floor", 0); set(p, "bandSlope", 1); set(p, "retrigger", 1);
     set(p, "threshold", -24); set(p, "length", 100);
 }
@@ -864,6 +872,14 @@ void testPresetNavigation(DuckerProcessor& processor, juce::AudioProcessorEditor
         "The preset step buttons are missing or mislabeled");
     next.onClick();
     require(processor.getCurrentProgram() == 0, "Next preset does not wrap to the first preset");
+    const auto now = juce::Time::getCurrentTime();
+    const juce::Point<float> btnPt {10.0f, 10.0f};
+    const juce::MouseEvent rightClick {juce::Desktop::getInstance().getMainMouseSource(), btnPt,
+        juce::ModifierKeys {juce::ModifierKeys::rightButtonModifier}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+        &next, &next, now, btnPt, now, 1, false};
+    static_cast<juce::Component&>(next).mouseDown(rightClick);
+    static_cast<juce::Component&>(next).mouseUp(rightClick);
+    require(processor.getCurrentProgram() == 0, "Right-clicking Next preset must not trigger preset change");
     previous.onClick();
     require(processor.getCurrentProgram() == 15, "Previous preset does not wrap to the last preset");
 
@@ -912,8 +928,16 @@ void testPresetConfirm(DuckerProcessor& processor, juce::AudioProcessorEditor& e
     checkControlTitles(*browser);
 
     auto& nameEditor = control<juce::TextEditor>(*browser, "presetName");
+    auto& searchEditor = control<juce::TextEditor>(*browser, "presetSearch");
+    require(searchEditor.getJustificationType() == juce::Justification::centredLeft
+        && nameEditor.getJustificationType() == juce::Justification::centredLeft,
+        "Preset browser text inputs must use vertically centered justification");
+    require(searchEditor.getTooltip().isNotEmpty() && nameEditor.getTooltip().isNotEmpty(),
+        "Preset browser text inputs must provide tooltips");
     auto& saveButton = control<juce::TextButton>(*browser, "presetSave");
     auto& deleteButton = control<juce::TextButton>(*browser, "presetDelete");
+    require(saveButton.getTooltip().isNotEmpty() && deleteButton.getTooltip().isNotEmpty(),
+        "Preset browser action buttons must provide tooltips");
 
     nameEditor.setText("My Test", juce::dontSendNotification);
     saveButton.onClick();
