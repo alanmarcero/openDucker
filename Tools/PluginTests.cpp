@@ -576,9 +576,9 @@ void testEffectsControls(DuckerProcessor& p, juce::AudioProcessorEditor& editor)
         button->setToggleState(true, juce::sendNotificationSync); require(p.parameters.getRawParameterValue(id)->load() > 0.5f, "Effect cannot turn on");
     }
     auto* toggle = dynamic_cast<juce::TextButton*>(find(editor, "effectsToggle")); require(toggle != nullptr, "Effects collapse missing");
-    toggle->onClick(); require(editor.getHeight() == 608 && !find(editor, "reverbType")->isShowing(), "Effects panel does not collapse");
+    toggle->onClick(); require(editor.getHeight() == 628 && !find(editor, "reverbType")->isShowing(), "Effects panel does not collapse");
     require(p.parameters.getRawParameterValue("fxEnabled")->load() > 0.5f, "Collapsing panel disables audio");
-    toggle->onClick(); require(editor.getHeight() == 816, "Effects panel does not expand");
+    toggle->onClick(); require(editor.getHeight() == 836, "Effects panel does not expand");
     set(p, "fxEnabled", 0);
     require(find(editor, "delayEnabled")->getAlpha() < 0.65f && find(editor, "delayFeedback")->getAlpha() < 0.65f && find(editor, "delayFeedback")->isEnabled()
         && find(editor, "output")->getAlpha() > 0.99f, "FX off leaves the rack bright, locks it, or dims Output");
@@ -993,9 +993,9 @@ void testEditorRecall() {
     DuckerProcessor first;
     {
         std::unique_ptr<juce::AudioProcessorEditor> editor(first.createEditor());
-        editor->setSize(1300, 1061);
+        editor->setSize(1300, 1087);
         control<juce::TextButton>(*editor, "effectsToggle").onClick();
-        require(editor->getWidth() == 1300 && editor->getHeight() == 790, "Hiding FX does not keep the editor width");
+        require(editor->getWidth() == 1300 && editor->getHeight() == 816, "Hiding FX does not keep the editor width");
     }
     juce::MemoryBlock state;
     first.getStateInformation(state);
@@ -1183,7 +1183,7 @@ void testParamLocks() {
 
     {
         std::unique_ptr<juce::AudioProcessorEditor> ed(restored.createEditor());
-        ed->setSize(1000, 816);
+        ed->setSize(1000, 836);
         checkButtonLayout(*ed, 40);
         checkControlTitles(*ed);
         (void) ed->createComponentSnapshot(ed->getLocalBounds());
@@ -1219,7 +1219,7 @@ int main(int argc, char** argv) {
         Host host; host.position.setIsPlaying(true); host.position.setBpm(128); host.position.setPpqPosition(0);
         DuckerProcessor p; p.setPlayHead(&host); p.prepareToPlay(sampleRate, 512);
         std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
-        editor->setSize(1000, 816);
+        editor->setSize(1000, 836);
         juce::AudioBuffer<float> clockAudio(2, 256);
         juce::MidiBuffer clockMidi;
         clockAudio.clear();
@@ -1253,9 +1253,9 @@ int main(int argc, char** argv) {
         checkButtonLayout(*editor, 40);
         checkBarText(*editor);
         checkControlTitles(*editor);
-        editor->setSize(800, 643);
+        editor->setSize(800, 669);
         checkButtonLayout(*editor, 32);
-        editor->setSize(1000, 816);
+        editor->setSize(1000, 836);
         testControls(p, *editor);
         testEffectsControls(p, *editor);
         testEqDetents(p, *editor);

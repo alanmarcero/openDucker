@@ -1,3 +1,7 @@
+# openDucker 2.8.10
+
+- Moved the version label out of the top header into a slim bottom-right footer strip in both FX-expanded and FX-hidden views, clear of controls and the resize grip.
+
 # openDucker 2.8.9
 
 - Wrapped asynchronous popup menu callbacks in `juce::Component::SafePointer`, added bar double-click default reset and formatted direct value entry (`0` on dB controls sets `0.0 dB`), and guarded text-field keyboard shortcuts.

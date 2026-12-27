@@ -5,8 +5,9 @@
 namespace {
 constexpr float pi = juce::MathConstants<float>::pi;
 constexpr int contentShift = 56;
-constexpr int collapsedHeight = 552 + contentShift;
-constexpr int expandedHeight = 760 + contentShift;
+constexpr int footerHeight = 20;
+constexpr int collapsedHeight = 552 + contentShift + footerHeight;
+constexpr int expandedHeight = 760 + contentShift + footerHeight;
 constexpr int minimumWidth = 700, maximumWidth = 2000;
 // Editor refreshes per second; a trigger flash lasts 200 ms and the detector peak holds for 1 s.
 constexpr int refreshHz = 30, flashLength = refreshHz / 5, holdLength = refreshHz;
@@ -1045,7 +1046,6 @@ void DuckerEditor::paint(juce::Graphics& g) {
     const float openWidth = static_cast<float>(juce::GlyphArrangement::getStringWidthInt(g.getCurrentFont(), "open"));
     drawText(g, "open", {24 * s, 10 * s + dy, openWidth + 4 * s, 26 * s}, 24 * s, look::paper, juce::Justification::centredLeft, true);
     drawText(g, "Ducker", {24 * s + openWidth + 1 * s, 10 * s + dy, 100 * s, 26 * s}, 24 * s, look::yellow, juce::Justification::centredLeft, true);
-    drawText(g, "v" JucePlugin_VersionString, {24 * s + openWidth + 88 * s, 13 * s + dy, 52 * s, 20 * s}, 12.5f * s, look::muted.brighter(0.28f), juce::Justification::centredLeft, true);
     drawText(g, "Find your bounce.", {25 * s, 34 * s + dy, 180 * s, 17 * s}, 13.0f * s, look::muted.brighter(0.25f), juce::Justification::centredLeft, false);
 
     // Host / Trigger Sync Status Pill
@@ -1075,6 +1075,15 @@ void DuckerEditor::paint(juce::Graphics& g) {
     g.setColour(look::muted.withAlpha(0.18f));
     g.drawVerticalLine(juce::roundToInt(342 * s), 16 * s + dy, 536 * s + dy);
     if(effectsExpanded) g.drawHorizontalLine(juce::roundToInt(546 * s + dy), 22 * s, 984 * s);
+
+    const float footerTop = static_cast<float>(getHeight()) - footerHeight * s;
+    const float versionInset = std::max(26.0f * s, 24.0f);
+    g.setColour(look::background.darker(0.25f).withAlpha(0.55f));
+    g.fillRect(0.0f, footerTop, static_cast<float>(getWidth()), footerHeight * s);
+    g.setColour(look::muted.withAlpha(0.16f));
+    g.drawHorizontalLine(juce::roundToInt(footerTop), 0.0f, static_cast<float>(getWidth()));
+    drawText(g, "v" JucePlugin_VersionString, {0.0f, footerTop, static_cast<float>(getWidth()) - versionInset, footerHeight * s},
+        11.5f * s, look::muted.brighter(0.28f), juce::Justification::centredRight, true);
 }
 
 bool DuckerEditor::keyPressed(const juce::KeyPress& key) {

@@ -96,6 +96,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force package/VST3 | Out-Null
           Copy-Item -Recurse "$env:ARTEFACTS/VST3/openDucker.vst3" package/VST3/
+          $vst3Bin = @(Get-ChildItem -Path "package/VST3/openDucker.vst3/Contents/x86_64-win/*.vst3" -File -ErrorAction Stop | Where-Object { $_.Length -gt 0 })
+          if ($vst3Bin.Count -eq 0) { throw "Missing or empty VST3 binary in package/VST3/openDucker.vst3/Contents/x86_64-win" }
           $env:GITHUB_SHA = git rev-parse HEAD
           python scripts/package_notices.py package
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
