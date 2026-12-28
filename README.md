@@ -2,7 +2,7 @@
 
 Volume ducking and sidechain effects plugin for making rhythmic space around kicks and percussion. Supports host-synced, MIDI, and filtered audio sidechain triggering with 16 editable curves, optional low-band ducking, lookahead, and a built-in duckable effects rack.
 
-[Download latest release](https://github.com/alanmarcero/openDucker-releases/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
+[Download latest release](https://github.com/alanmarcero/openDucker/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
 ![openDucker](docs/screenshots/preview.png)
 
@@ -42,6 +42,22 @@ Audio trigger mode:
 MIDI trigger mode with low-band ducking:
 
 ![openDucker MIDI trigger with low-band ducking](docs/screenshots/openDucker-band-midi.png)
+
+## Installation
+
+Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest).
+
+Manual install (Windows x64):
+
+1. Download `openDucker-Windows-x64.zip` (and optionally `SHA256SUMS.txt`) from the [latest release](https://github.com/alanmarcero/openDucker/releases/latest).
+2. Extract `openDucker.vst3` from the archive (`package/VST3/openDucker.vst3`) into `C:\Program Files\Common Files\VST3`.
+3. Rescan plugins in your DAW.
+
+Standard plugin folders on other platforms (when using custom builds):
+
+- macOS VST3: `~/Library/Audio/Plug-Ins/VST3` or `/Library/Audio/Plug-Ins/VST3`
+- macOS AU: `~/Library/Audio/Plug-Ins/Components` or `/Library/Audio/Plug-Ins/Components`
+- Linux VST3: `~/.vst3`
 
 ## Formats and platforms
 
