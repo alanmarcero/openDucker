@@ -2,7 +2,7 @@
 
 Volume ducking and sidechain effects plugin for making rhythmic space around kicks and percussion. Supports host-synced, MIDI, and filtered audio sidechain triggering with 16 editable curves, optional low-band ducking, lookahead, and a built-in duckable effects rack.
 
-[Download latest release](https://github.com/alanmarcero/openDucker/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
+[Download latest release](https://github.com/alanmarcero/openDucker/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
 ![openDucker](docs/screenshots/preview.png)
 
@@ -45,7 +45,7 @@ MIDI trigger mode with low-band ducking:
 
 ## Installation
 
-Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest).
+Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest).
 
 Manual install (Windows x64):
 
